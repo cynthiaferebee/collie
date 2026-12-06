@@ -192,6 +192,8 @@ interface AppHeaderHostProps {
    *  saved-copy sentence by (`shownLastSeenAt` in routes/root.tsx). The mark speaks it while lost, so
    *  the time is still there for a screen reader once the strip has been dismissed. */
   lastSeenAt?: number;
+  /** Optional replacement top bar for Minimal Mode; keeps HeaderSlotContext alive for subroutes. */
+  minimalHeader?: ReactNode;
   /** The routes below it. Not a sibling: the host RENDERS the outlet, so there is no arrangement of
    *  this app in which a route is mounted without a header above it. */
   children: ReactNode;
@@ -220,7 +222,7 @@ interface AppHeaderHostProps {
  * Routes feed it through `<RouteHeader/>`; see the note there for why that is a portal and not a
  * store of nodes.
  */
-export function AppHeaderHost({ bridge, error, lastSeenAt, children }: AppHeaderHostProps) {
+export function AppHeaderHost({ bridge, error, lastSeenAt, minimalHeader, children }: AppHeaderHostProps) {
   // The same two shared-clock signals the ConnectionBanner reads, so the dog and the bar agree by
   // construction: bloom while troubled (≥4s not-live), rest muted once lost (≥15s, latched).
   useLocale();
@@ -615,8 +617,14 @@ export function AppHeaderHost({ bridge, error, lastSeenAt, children }: AppHeader
   return (
     <HeaderSlotContext.Provider value={slots}>
       <HeaderDockContext.Provider value={dockApi}>
-        {dockedRow === null ? header : createPortal(header, dockedRow)}
-        {docked !== null && docked.mark !== null ? createPortal(homeMark(docked.paper, docked.markSize), docked.mark) : null}
+        {minimalHeader !== undefined ? (
+          minimalHeader
+        ) : (
+          <>
+            {dockedRow === null ? header : createPortal(header, dockedRow)}
+            {docked !== null && docked.mark !== null ? createPortal(homeMark(docked.paper, docked.markSize), docked.mark) : null}
+          </>
+        )}
         {children}
       </HeaderDockContext.Provider>
     </HeaderSlotContext.Provider>

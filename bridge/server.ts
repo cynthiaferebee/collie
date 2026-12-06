@@ -41,6 +41,7 @@ import { buildTable, holds } from "./api/operations.ts";
 import type { EventBus } from "./events/bus.ts";
 import { clientNow, runAsClient, type ClientRecord } from "./client-mark.ts";
 import { OwnerWrites } from "./owner-client.ts";
+import { handleTskRoute } from "./tsk.ts";
 import {
   changesParams,
   type ChangesScope,
@@ -3742,6 +3743,10 @@ export function startServer(opts: {
         }
         return controlResponse(await clientControl.stop({ client: who, session }));
       }
+
+      // ── TSK board routes (fork: big-boy-minimal) ───────────────────────
+      const tskAnswer = await handleTskRoute(req, url, (level) => guard(req, cfg, level, pairingGate));
+      if (tskAnswer !== null) return tskAnswer;
 
       // ── Live state (polled by the client) ────────────────────────────────
       if (pathname === "/api/snapshot") {

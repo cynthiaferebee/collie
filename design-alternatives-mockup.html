@@ -1,0 +1,621 @@
+<!doctype html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Collie Minimal Fork — Design Alternatives</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #fcfcfc;
+      --surface: #f4f6f8;
+      --border: #c8d2da;
+      --fg: #19191a;
+      --muted: #5e7e96;
+      --accent: #295473;
+      --accent-fg: #fcfcfc;
+      --blocked: #c1121f;
+      --new: #de9435;
+      --working: #295473;
+      --radius: 2px;
+      --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+      --sans: "Inter Tight", -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+    html.dark {
+      --bg: #19191a;
+      --surface: #212326;
+      --border: #2f373f;
+      --fg: #fcfcfc;
+      --muted: #93a8b8;
+      --accent: #5e7e96;
+      --accent-fg: #19191a;
+      --blocked: #c1121f;
+      --new: #de9435;
+      --working: #5e7e96;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--fg);
+      font-family: var(--sans);
+      font-size: 14px;
+      line-height: 1.45;
+    }
+    header.page-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      padding: 1rem 1.5rem;
+      border-bottom: 1px solid var(--border);
+    }
+    .page-head h1 {
+      margin: 0;
+      font-family: var(--mono);
+      font-size: 0.9rem;
+      font-weight: 500;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+    .head-controls {
+      display: flex;
+      gap: 0.5rem;
+      align-items: center;
+    }
+    .btn {
+      font-family: var(--mono);
+      font-size: 0.75rem;
+      padding: 0.35rem 0.7rem;
+      background: var(--surface);
+      color: var(--fg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      cursor: pointer;
+    }
+    .btn[aria-pressed="true"] {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+      gap: 1.5rem;
+      padding: 1.5rem;
+      max-width: 1320px;
+      margin: 0 auto;
+    }
+    .col {
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+    }
+    .col-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 0.5rem;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 0.45rem;
+    }
+    .col-title {
+      font-family: var(--mono);
+      font-size: 0.8rem;
+      font-weight: 500;
+      letter-spacing: 0.02em;
+    }
+    .col-tag {
+      font-family: var(--mono);
+      font-size: 0.68rem;
+      color: var(--accent);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+    .col-diff {
+      margin: 0;
+      font-size: 0.8rem;
+      color: var(--muted);
+      min-height: 2.3rem;
+    }
+    .phone {
+      width: 100%;
+      max-width: 375px;
+      height: 680px;
+      margin: 0 auto;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: var(--bg);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      position: relative;
+    }
+    .topbar {
+      height: 44px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 6px;
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+    .icon-btn {
+      min-width: 40px;
+      height: 40px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      background: transparent;
+      border: 1px solid transparent;
+      color: var(--muted);
+      cursor: pointer;
+      position: relative;
+      font-family: var(--mono);
+      font-size: 0.72rem;
+      padding: 0 8px;
+    }
+    .icon-btn.active {
+      color: var(--fg);
+    }
+    .icon-btn.active::after {
+      content: "";
+      position: absolute;
+      left: 10px;
+      right: 10px;
+      bottom: 0;
+      height: 2px;
+      background: var(--accent);
+    }
+    .dot {
+      display: inline-block;
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+    .dot.blocked { background: var(--blocked); }
+    .dot.new { background: var(--new); }
+    .dot.working { background: var(--working); }
+    .dot.idle { border: 1px solid var(--muted); }
+    .dot-corner {
+      position: absolute;
+      top: 9px;
+      right: 9px;
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: var(--blocked);
+    }
+    .body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 12px;
+      position: relative;
+    }
+    .arrival-pill {
+      position: absolute;
+      top: 10px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      font-family: var(--mono);
+      font-size: 0.72rem;
+      color: var(--fg);
+      pointer-events: none;
+    }
+    .msg {
+      margin-bottom: 12px;
+      font-size: 0.85rem;
+      line-height: 1.5;
+    }
+    .msg.user {
+      border-left: 2px solid var(--accent);
+      padding-left: 10px;
+      color: var(--muted);
+    }
+    .msg code {
+      font-family: var(--mono);
+      font-size: 0.78rem;
+      background: var(--surface);
+      padding: 1px 4px;
+      border-radius: var(--radius);
+    }
+    .sec-head {
+      font-family: var(--mono);
+      font-size: 0.68rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--muted);
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 4px;
+      margin: 12px 0 4px;
+    }
+    .sec-head:first-child { margin-top: 0; }
+    .tsk-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      padding: 8px 0;
+      border-bottom: 1px solid color-mix(in srgb, var(--border) 50%, transparent);
+      font-size: 0.84rem;
+    }
+    .tsk-id {
+      font-family: var(--mono);
+      font-size: 0.72rem;
+      color: var(--muted);
+      flex-shrink: 0;
+      padding-top: 2px;
+    }
+    .pips {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 5px 0 3px;
+      border-top: 1px solid color-mix(in srgb, var(--border) 50%, transparent);
+    }
+    .pip {
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: var(--border);
+    }
+    .pip.tsk { border-radius: 1px; width: 6px; height: 6px; }
+    .pip.active { background: var(--accent); transform: scale(1.25); }
+    .pip.blocked { background: var(--blocked); }
+    .pip.new { background: var(--new); }
+    .composer {
+      border-top: 1px solid var(--border);
+      padding: 8px 10px;
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-shrink: 0;
+      background: var(--bg);
+    }
+    .dictate-pill {
+      flex: 1;
+      height: 40px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: var(--surface);
+      color: var(--fg);
+      font-family: var(--mono);
+      font-size: 0.75rem;
+      cursor: pointer;
+    }
+    .kbd-box {
+      flex: 1;
+      height: 40px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: var(--surface);
+      color: var(--fg);
+      font-family: var(--sans);
+      font-size: 0.85rem;
+      padding: 0 10px;
+    }
+    .sq-btn {
+      width: 40px;
+      height: 40px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: var(--surface);
+      color: var(--muted);
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .sq-btn.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: var(--accent-fg);
+    }
+    .tree-overlay {
+      position: absolute;
+      inset: 44px 0 0 0;
+      background: var(--bg);
+      padding: 12px;
+      overflow-y: auto;
+      z-index: 10;
+    }
+    .ws-label {
+      font-family: var(--mono);
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 4px;
+      margin: 12px 0 4px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .ws-label:first-child { margin-top: 0; }
+    .tree-pane {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      width: 100%;
+      padding: 8px 10px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--fg);
+      font-family: var(--mono);
+      font-size: 0.78rem;
+      text-align: left;
+      cursor: pointer;
+      border-left: 1px solid var(--border);
+      margin-left: 4px;
+    }
+    .tree-pane.current {
+      border-color: var(--accent);
+      background: color-mix(in srgb, var(--accent) 12%, transparent);
+    }
+    .compare-table {
+      max-width: 1320px;
+      margin: 0 auto 2rem;
+      padding: 0 1.5rem;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.82rem;
+    }
+    th, td {
+      text-align: left;
+      padding: 0.55rem 0.75rem;
+      border-bottom: 1px solid var(--border);
+    }
+    th {
+      font-family: var(--mono);
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+    }
+    svg { width: 17px; height: 17px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  </style>
+</head>
+<body>
+  <header class="page-head">
+    <h1>Collie Minimal Fork — Layout Variants</h1>
+    <div class="head-controls">
+      <button class="btn" id="btnScreen" type="button">View: Pane</button>
+      <button class="btn" id="btnTheme" type="button">Theme: Dark</button>
+    </div>
+  </header>
+
+  <main class="grid">
+    <!-- Variant 1: Implemented -->
+    <section class="col">
+      <div class="col-head">
+        <span class="col-title">1. Strict Minimal</span>
+        <span class="col-tag">Implemented</span>
+      </div>
+      <p class="col-diff">Zero text in top bar (3 icons only). Pane label flashes 1.2s on swipe arrival then fades. Full-width Dictate bar + keyboard toggle.</p>
+      <div class="phone" data-variant="implemented"></div>
+    </section>
+
+    <!-- Variant 2: Alternative A -->
+    <section class="col">
+      <div class="col-head">
+        <span class="col-title">2. Inline Label in Tree Trigger</span>
+        <span class="col-tag">Alternative A</span>
+      </div>
+      <p class="col-diff">Still 3 controls, no extra bar: center Tree button shows current pane label (<code>firm launch prep</code>) so you stay oriented after unlock.</p>
+      <div class="phone" data-variant="inline-label"></div>
+    </section>
+
+    <!-- Variant 3: Alternative B -->
+    <section class="col">
+      <div class="col-head">
+        <span class="col-title">3. Swipe Deck Pips + Direct Input</span>
+        <span class="col-tag">Alternative B</span>
+      </div>
+      <p class="col-diff">Adds a 5px attention-deck pip strip above the composer and puts the text input inline beside a primary Mic button (1 tap to type or dictate).</p>
+      <div class="phone" data-variant="pips-direct"></div>
+    </section>
+  </main>
+
+  <section class="compare-table">
+    <table>
+      <thead>
+        <tr>
+          <th>Dimension</th>
+          <th>1. Strict Minimal (Live)</th>
+          <th>2. Inline Label (Alt A)</th>
+          <th>3. Pips + Direct Input (Alt B)</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Top bar chrome</td>
+          <td>3 icons only</td>
+          <td>3 controls; pane label inside Tree button</td>
+          <td>3 icons only</td>
+        </tr>
+        <tr>
+          <td>Pane orientation</td>
+          <td>1.2s fade pill on arrival + swipe preview</td>
+          <td>Always visible in Tree button</td>
+          <td>1.2s fade pill + deck position pips</td>
+        </tr>
+        <tr>
+          <td>Bottom input default</td>
+          <td>Dictate bar + keyboard toggle</td>
+          <td>Dictate bar + keyboard toggle</td>
+          <td>Inline text box + primary Mic button</td>
+        </tr>
+        <tr>
+          <td>Visual noise</td>
+          <td>Lowest</td>
+          <td>Low</td>
+          <td>Low-medium</td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+
+  <script>
+    const ICONS = {
+      tsk: `<svg viewBox="0 0 24 24"><path d="M3 17l2 2 4-4"/><path d="M3 7l2 2 4-4"/><path d="M13 6h8"/><path d="M13 12h8"/><path d="M13 18h8"/></svg>`,
+      tree: `<svg viewBox="0 0 24 24"><path d="M13 10h7a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1h-2.5a1 1 0 0 1-.8-.4l-.9-1.2A1 1 0 0 0 15 3h-2a1 1 0 0 0-1 1v5a1 1 0 0 0 1 1Z"/><path d="M13 21h7a1 1 0 0 0 1-1v-3a1 1 0 0 0-1-1h-2.5a1 1 0 0 1-.8-.4l-.9-1.2a1 1 0 0 0-.8-.4h-2a1 1 0 0 0-1 1v5a1 1 0 0 0 1 1Z"/><path d="M3 3v2c0 1.1.9 2 2 2h3"/><path d="M3 3v13c0 1.1.9 2 2 2h3"/></svg>`,
+      settings: `<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>`,
+      mic: `<svg viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><path d="M12 17v5"/></svg>`,
+      kbd: `<svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M6 8h.01M10 8h.01M14 8h.01M18 8h.01M8 12h.01M12 12h.01M16 12h.01M7 16h10"/></svg>`,
+    };
+
+    let globalScreen = "pane"; // "pane" | "tsk"
+    const state = {
+      implemented: { screen: "pane", tree: false, kbd: false, pane: "firm launch prep" },
+      "inline-label": { screen: "pane", tree: false, kbd: false, pane: "firm launch prep" },
+      "pips-direct": { screen: "pane", tree: false, kbd: false, pane: "firm launch prep" },
+    };
+
+    function renderPhone(el) {
+      const v = el.dataset.variant;
+      const s = state[v];
+      const onTsk = s.screen === "tsk";
+
+      const treeCenter = v === "inline-label" && !onTsk
+        ? `${ICONS.tree}<span class="dot new"></span><span style="max-width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${s.pane}</span>`
+        : ICONS.tree;
+
+      const tskBody = `
+        <div class="sec-head">Needs you</div>
+        <div class="tsk-row"><span class="dot blocked" style="margin-top:5px"></span><span class="tsk-id">T44</span><span>Report VoiceInk + big-boy dictation trial results</span></div>
+        <div class="tsk-row"><span class="dot new" style="margin-top:5px"></span><span class="tsk-id">T43</span><span>Review daily act-calibration data audit</span></div>
+        <div class="tsk-row"><span class="dot new" style="margin-top:5px"></span><span class="tsk-id">T22</span><span>Movie & show tracking: Watchdeck recs</span></div>
+        <div class="sec-head">Started</div>
+        <div class="tsk-row"><span class="dot working" style="margin-top:5px"></span><span class="tsk-id">T4</span><span>Telegram consolidation: Bot Master + Stella</span></div>
+        <div class="sec-head">Ready</div>
+        <div class="tsk-row"><span class="dot idle" style="margin-top:5px"></span><span class="tsk-id">T18</span><span>Finish 24-run JEV vs hwf eval bake-off</span></div>
+      `;
+
+      const paneBody = `
+        ${v !== "inline-label" ? `<div class="arrival-pill"><span class="dot new"></span><span>${s.pane}</span></div>` : ""}
+        <div style="padding-top:${v !== "inline-label" ? "34px" : "2px"}">
+          <div class="msg user">Check the California corporate practice rules and draft the 3-step entity sequence.</div>
+          <div class="msg">Completed the California entity sequence for <code>cynthiq 2.0</code>. Three items are ready for your call:</div>
+          <div class="msg">1. Delaware C-Corp MSO owns the software IP and executes the MSA.<br/>2. California PC holds the legal engagement letters and IOLTA trust account.<br/>3. Fee structure uses fixed fair-market-value administrative billing to stay outside Cal. Bus. &amp; Prof. Code § 6155.</div>
+          <div class="msg">Want me to generate the initial PC bylaws checklist next?</div>
+        </div>
+      `;
+
+      const treeHtml = s.tree ? `
+        <div class="tree-overlay">
+          <div class="ws-label"><span class="dot working"></span>~</div>
+          <button class="tree-pane ${s.pane === "collie fork" ? "current" : ""}" data-pick="collie fork"><span class="dot working"></span>collie fork</button>
+          <button class="tree-pane ${s.pane === "fix mlx-llm" ? "current" : ""}" data-pick="fix mlx-llm"><span class="dot working"></span>fix mlx-llm</button>
+          <button class="tree-pane ${s.pane === "watchdeck recs" ? "current" : ""}" data-pick="watchdeck recs"><span class="dot idle"></span>watchdeck recs</button>
+          <div class="ws-label"><span class="dot new"></span>cynthiq 2.0</div>
+          <button class="tree-pane ${s.pane === "firm launch prep" ? "current" : ""}" data-pick="firm launch prep"><span class="dot new"></span>firm launch prep</button>
+          <button class="tree-pane ${s.pane === "brand naming" ? "current" : ""}" data-pick="brand naming"><span class="dot idle"></span>brand naming</button>
+          <button class="tree-pane ${s.pane === "CA law structure" ? "current" : ""}" data-pick="CA law structure"><span class="dot idle"></span>CA law structure</button>
+        </div>
+      ` : "";
+
+      const pipsHtml = v === "pips-direct" ? `
+        <div class="pips">
+          <span class="pip tsk ${onTsk ? "active" : ""}"></span>
+          <span class="pip new ${!onTsk ? "active" : ""}"></span>
+          <span class="pip working"></span>
+          <span class="pip working"></span>
+          <span class="pip"></span>
+        </div>
+      ` : "";
+
+      let composerHtml = "";
+      if (v === "pips-direct") {
+        composerHtml = `
+          <div class="composer">
+            <input class="kbd-box" placeholder="${onTsk ? "New task…" : "Reply…"}" />
+            <button class="sq-btn primary" type="button" title="Dictate">${ICONS.mic}</button>
+          </div>
+        `;
+      } else if (s.kbd) {
+        composerHtml = `
+          <div class="composer">
+            <input class="kbd-box" placeholder="${onTsk ? "New task…" : "Reply…"}" />
+            <button class="sq-btn" type="button" data-act="toggle-kbd" title="Switch to mic">${ICONS.mic}</button>
+          </div>
+        `;
+      } else {
+        composerHtml = `
+          <div class="composer">
+            <button class="dictate-pill" type="button">${ICONS.mic}<span>${onTsk ? "New task" : "Dictate"}</span></button>
+            <button class="sq-btn" type="button" data-act="toggle-kbd" title="Switch to keyboard">${ICONS.kbd}</button>
+          </div>
+        `;
+      }
+
+      el.innerHTML = `
+        <div class="topbar">
+          <button class="icon-btn ${onTsk ? "active" : ""}" data-act="tsk" title="TSK tasks">
+            ${ICONS.tsk}
+            ${!onTsk ? '<span class="dot-corner"></span>' : ""}
+          </button>
+          <button class="icon-btn ${s.tree ? "active" : ""}" data-act="tree" title="Workspaces and panes">
+            ${treeCenter}
+          </button>
+          <button class="icon-btn" data-act="settings" title="Settings">
+            ${ICONS.settings}
+          </button>
+        </div>
+        <div class="body">${onTsk ? tskBody : paneBody}</div>
+        ${treeHtml}
+        ${pipsHtml}
+        ${composerHtml}
+      `;
+
+      el.querySelector('[data-act="tsk"]').onclick = () => { s.screen = "tsk"; s.tree = false; renderPhone(el); };
+      el.querySelector('[data-act="tree"]').onclick = () => { s.tree = !s.tree; renderPhone(el); };
+      const kbdBtn = el.querySelector('[data-act="toggle-kbd"]');
+      if (kbdBtn) kbdBtn.onclick = () => { s.kbd = !s.kbd; renderPhone(el); };
+      el.querySelectorAll("[data-pick]").forEach((btn) => {
+        btn.onclick = () => {
+          s.pane = btn.dataset.pick;
+          s.screen = "pane";
+          s.tree = false;
+          renderPhone(el);
+        };
+      });
+    }
+
+    function renderAll() {
+      document.querySelectorAll(".phone").forEach(renderPhone);
+    }
+
+    document.getElementById("btnScreen").onclick = (e) => {
+      globalScreen = globalScreen === "pane" ? "tsk" : "pane";
+      e.target.textContent = `View: ${globalScreen === "pane" ? "Pane" : "TSK"}`;
+      Object.values(state).forEach((s) => { s.screen = globalScreen; s.tree = false; });
+      renderAll();
+    };
+
+    document.getElementById("btnTheme").onclick = (e) => {
+      const dark = document.documentElement.classList.toggle("dark");
+      e.target.textContent = `Theme: ${dark ? "Dark" : "Light"}`;
+    };
+
+    renderAll();
+  </script>
+</body>
+</html>

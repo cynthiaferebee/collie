@@ -29,6 +29,10 @@ import { UpdateRunStrip } from "@/components/update-run-strip";
 import { useOptionalUpdateScreen } from "@/components/update-screen-provider";
 import { ConnectionBanner } from "@/components/connection-banner";
 import { AppHeaderHost } from "@/components/app-header";
+import { MinimalDeckProvider } from "@/components/minimal-deck-provider";
+import { MinimalTopBar } from "@/components/minimal-top-bar";
+import { MinimalTreeSheet } from "@/components/minimal-tree-sheet";
+import { useMinimalMode } from "@/lib/minimal-mode";
 import { StripHost } from "@/components/ui/strip-host";
 import { ScreenTransition } from "@/components/screen-transition";
 import { ReportDoor } from "@/components/report-door";
@@ -86,6 +90,7 @@ export function shownStale(home: HomeData, pane: PaneData | undefined): boolean 
 // routes (home + pane detail) via the router's loader data. Mounted only while unlocked (the
 // idle-lock in App swaps the whole RouterProvider out), so polling pauses when the app is locked.
 export function RootLayout() {
+  const minimal = useMinimalMode();
   // SAFETY: this component IS the root route's element, and `rootLoader` — the loader `router.tsx`
   // pairs with it — returns `HomeData`. React Router types `useLoaderData()` as `unknown` in data
   // mode; the element does not mount until its own loader has resolved.
@@ -191,13 +196,14 @@ export function RootLayout() {
     // second derivation of it, so the tolerance can never be computed against a cadence we aren't
     // using. That mattered more once the cadence gained inputs beyond the snapshot (#156).
     <CrewProvider servers={data.servers} sessions={data.sessions} ts={data.ts} pollMs={pollMs}>
+      <MinimalDeckProvider workspaces={data.workspaces} agents={data.agents} shellPanes={data.shellPanes}>
       {/* The first-launch tour, and the one component on this shelf that usually renders nothing. It
           is the GATE as well as the sheet: it reads the per-device store, opens once on the first
           real snapshot, marks itself seen before the first slide paints, and reports what it decided
           so the push setup above can hold its prompt back. It sits beside the band rather than
           inside it because it is not a strip: it covers the screen, it does not share the top of
           it. */}
-      <TourHost home={data} onDecision={setTourDecision} />
+      {!minimal && <TourHost home={data} onDecision={setTourDecision} />}
       {/* Report a problem (ADR 0123): the one sheet the composer's card, the pane menu and Settings open
           through lib/report/store.ts. Renders nothing until the first open, and loads the sheet then. */}
       <ReportDoor />
@@ -223,7 +229,12 @@ export function RootLayout() {
             snapshot, and they are the same three the ConnectionBanner below is given, so the dog and
             the ribbon cannot disagree. The header owns the safe-area inset unconditionally, because
             nothing ever paints above it. */}
-        <AppHeaderHost bridge={data.bridge} error={data.error} lastSeenAt={shownLastSeenAt(data, pane)}>
+        <AppHeaderHost
+          bridge={data.bridge}
+          error={data.error}
+          lastSeenAt={shownLastSeenAt(data, pane)}
+          minimalHeader={minimal ? <MinimalTopBar /> : undefined}
+        >
           {/* THE BAND, an overlay hung from the header's bottom edge, and the rule that there is
               only ever one strip in it. Four facts can be true at once: the auth refusal, a lost
               connection, a degraded one, an update on offer. None of them excludes another, so the
@@ -282,24 +293,19 @@ export function RootLayout() {
           </StripHost>
         </AppHeaderHost>
       </div>
-      {/* The floating pictures of the tricks (the `float` place): one layer over the page, under the toast and the
-          sheets, tap-through. It draws on the Dashboard and a session only, and stays out of the way of every card. */}
-      <TrickFloatLayer pane={openPane} trickSessions={data.trickSessions ?? NO_TRICK_SESSIONS} />
-      {/* The desktop shortcuts' two surfaces (M108): the mode bar along the foot of the window while the
-          prefix or a sticky mode is active, and the shortcut list's sheet, which the `help` action and the
-          Settings row open. Both read the keymap that `useShortcuts` above publishes. */}
-      <ShortcutBarHost />
-      {/* Each control an action key would press wears that key while the prefix waits (components/shortcut-hint-layer.tsx). */}
-      <ShortcutHintLayer />
-      <ShortcutHelpDoor />
-      {/* The Actions palette (ADR 0165): one searchable list of this screen's commands and the panes to go
-          to, opened by the Belt's Actions button, the header buttons and `prefix+g`. */}
-      <ActionsPaletteDoor scope={pane?.scope ?? data.scope} openPane={openPane} />
-      {/* The action "Answer the next ask" (components/asks-answer-door.tsx): offered on every screen while an ask is open. */}
-      <AsksAnswerDoor />
-      {/* The one-time hint for a device that has shown a hardware key press: a card at the top right,
-          below the header (components/keyboard-hint-card.tsx). */}
-      <KeyboardHintCard />
+      {!minimal && (
+        <>
+          <TrickFloatLayer pane={openPane} trickSessions={data.trickSessions ?? NO_TRICK_SESSIONS} />
+          <ShortcutBarHost />
+          <ShortcutHintLayer />
+          <ShortcutHelpDoor />
+          <ActionsPaletteDoor scope={pane?.scope ?? data.scope} openPane={openPane} />
+          <AsksAnswerDoor />
+          <KeyboardHintCard />
+        </>
+      )}
+      {minimal && <MinimalTreeSheet />}
+      </MinimalDeckProvider>
     </CrewProvider>
   );
 }

@@ -2,6 +2,9 @@ import { useCallback, useEffect, useMemo, useRef } from "react";
 import { useLoaderData, useLocation, useMatch, useParams } from "react-router";
 
 import { AgentChat } from "@/components/agent-chat";
+import { MinimalPaneView } from "@/components/minimal-pane-view";
+import { useMinimalMode } from "@/lib/minimal-mode";
+import { isReadOnly } from "@/lib/types";
 import { WalkyLogProvider } from "@/components/walky-log";
 import { FileLinksProvider, usePaneFileLinks } from "@/components/file-links";
 import { SubagentSheet } from "@/components/subagent-sheet";
@@ -31,6 +34,7 @@ import { useRootData } from "@/lib/route-data";
 // composer stays live immediately while polling catches the snapshot up. Keyed by paneId so
 // switching panes remounts the composer fresh.
 export function DetailRoute() {
+  const minimal = useMinimalMode();
   // SAFETY: this is the `/pane/:paneId` route's element and `paneLoader` returns `PaneData`; the
   // element does not mount until that loader has resolved. React Router types a data-mode
   // `useLoaderData()` as `unknown`.
@@ -239,6 +243,21 @@ export function DetailRoute() {
     </SubagentSheet>
     </FileLinksProvider>
   );
+
+  if (minimal) {
+    return (
+      <MinimalPaneView
+        key={paneScopeKey(scope, paneId)}
+        paneId={paneId}
+        scope={scope}
+        agent={agent}
+        text={pane.text}
+        logicalText={pane.logicalText}
+        stale={pane.stale === true}
+        readOnly={isReadOnly(root.device)}
+      />
+    );
+  }
 
   // The pane's walky talky list, the cross-check behind the Chat card and the mirror's row style (lib/walky.ts).
   return (

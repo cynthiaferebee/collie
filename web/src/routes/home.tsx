@@ -69,6 +69,8 @@ import { Button } from "@/components/ui/button";
 import { FabButton } from "@/components/ui/fab";
 import { Icon } from "@/components/icons/icon";
 import { DashboardViews } from "@/components/dashboard-views";
+import { MinimalTskView } from "@/components/minimal-tsk-view";
+import { useMinimalMode } from "@/lib/minimal-mode";
 
 const NO_TRICK_SESSIONS: readonly AgentView[] = [];
 
@@ -162,6 +164,12 @@ function PhoneParts({ on, children }: { on: boolean; children: ReactNode }) {
 // their new Space will appear in. Tapping an agent opens its pane; tapping a space drills into
 // /space/:id; tapping a launcher creates a throwaway Space and types its command.
 export function HomeRoute() {
+  const minimal = useMinimalMode();
+  if (minimal) return <MinimalTskView />;
+  return <ClassicHomeRoute />;
+}
+
+function ClassicHomeRoute() {
   const data = useRootData();
   const nav = useNav();
   const spaceActions = useSpaceActions();

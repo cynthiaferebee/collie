@@ -18,6 +18,13 @@ import { homePath, updatesPath } from "@/lib/nav";
 import { useScope } from "@/lib/session";
 import { oldIndexTarget } from "@/routes/settings-redirect";
 import { BandMain } from "@/components/ui/strip-host";
+import { Switch } from "@/components/ui/switch";
+import {
+  setMinimalMode,
+  setMinimalPaneViewMode,
+  useMinimalMode,
+  useMinimalPaneViewMode,
+} from "@/lib/minimal-mode";
 
 // ── THE SETTINGS INDEX ──────────────────────────────────────────────────────────────────────────
 //
@@ -73,6 +80,8 @@ export function SettingsRoute() {
   const updates = useUpdatesStatus();
   const { rows, hold: holdList } = useSettingsRows();
   const { search, hash, state } = useLocation();
+  const minimal = useMinimalMode();
+  const paneViewMode = useMinimalPaneViewMode();
   useLocale();
 
   // An old fragment on the index (`/settings#paired-devices`, `#changes`) opens the page that holds its row now.
@@ -112,6 +121,45 @@ export function SettingsRoute() {
         <SettingsSearch>
         <>
         <InstallControl />
+        <Card className="gap-0 py-0" data-slot="minimal-settings-card">
+          <div data-slot="list-group">
+            <label className="flex min-h-14 cursor-pointer items-center justify-between gap-3 px-4 py-3">
+              <div className="min-w-0">
+                <div className="text-sm font-medium">Minimal layout</div>
+                <div className="text-xs text-muted-foreground">
+                  TSK home, swipe deck, tree picker, dictation bar
+                </div>
+              </div>
+              <Switch checked={minimal} onCheckedChange={setMinimalMode} />
+            </label>
+            {minimal && (
+              <div className="flex min-h-14 items-center justify-between gap-3 border-t border-border px-4 py-3">
+                <div className="min-w-0">
+                  <div className="text-sm font-medium">Pane view</div>
+                  <div className="text-xs text-muted-foreground">
+                    Readable chat or raw terminal screen
+                  </div>
+                </div>
+                <div className="flex shrink-0 rounded-sm border border-border p-0.5 font-mono text-xs">
+                  <button
+                    type="button"
+                    onClick={() => setMinimalPaneViewMode("chat")}
+                    className={`rounded-sm px-2.5 py-1 ${paneViewMode === "chat" ? "bg-accent text-foreground" : "text-muted-foreground"}`}
+                  >
+                    Chat
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setMinimalPaneViewMode("screen")}
+                    className={`rounded-sm px-2.5 py-1 ${paneViewMode === "screen" ? "bg-accent text-foreground" : "text-muted-foreground"}`}
+                  >
+                    Screen
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        </Card>
         {holdList ? (
           <ListHold />
         ) : (
