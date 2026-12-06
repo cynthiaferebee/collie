@@ -1,5 +1,5 @@
 import { ArrowUp, Keyboard, Mic, X } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 
 import { VoiceTakeover } from "@/components/voice-takeover";
 import { usePhoneEngineUse } from "@/hooks/use-phone-engine";
@@ -16,6 +16,8 @@ export interface MinimalComposerProps {
   readonly dictateLabel?: string;
   /** Optional cancel callback when replying to a specific task on TSK. */
   readonly replyContext?: { readonly label: string; readonly onClear: () => void } | null;
+  /** Optional compact leading control rendered to the left of the dictate/text input bar. */
+  readonly leadingSlot?: ReactNode;
   /** Disabled while offline / read-only / pane gone. */
   readonly disabled?: boolean;
   /** Async submit handler. Return true if accepted (clears draft & returns to mic mode). */
@@ -33,6 +35,7 @@ export function MinimalComposer({
   placeholder,
   dictateLabel = "Dictate",
   replyContext = null,
+  leadingSlot = null,
   disabled = false,
   onSubmit,
 }: MinimalComposerProps) {
@@ -195,6 +198,7 @@ export function MinimalComposer({
         )}
         aria-hidden={voiceActive || undefined}
       >
+        {leadingSlot}
         {showKeyboardBar ? (
           <>
             <textarea

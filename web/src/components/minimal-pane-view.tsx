@@ -1,10 +1,16 @@
-import { useCallback, useRef } from "react";
+import { Ellipsis } from "lucide-react";
+import { useCallback, useRef, useState } from "react";
 import { useRevalidator } from "react-router";
 
 import { AnsiOutput } from "@/components/ansi-output";
 import { MinimalComposer } from "@/components/minimal-composer";
 import { MinimalDeckPips } from "@/components/minimal-deck-pips";
 import { useMinimalDeck } from "@/components/minimal-deck-provider";
+import {
+  closeDestinationPath,
+  MinimalPaneControlsSheet,
+  type MinimalPaneControlsMode,
+} from "@/components/minimal-pane-controls";
 import { MinimalSwipeCue } from "@/components/minimal-swipe-cue";
 import { SessionStream } from "@/components/session-stream";
 import { ChatMessageList, type ChatMessageListHandle } from "@/components/ui/chat/chat-message-list";
@@ -60,6 +66,13 @@ export function MinimalPaneView({
 
   const swipeAreaRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<ChatMessageListHandle>(null);
+  const [controlsOpen, setControlsOpen] = useState(false);
+  const [controlsMode, setControlsMode] = useState<MinimalPaneControlsMode>("menu");
+
+  const openControls = useCallback((mode: MinimalPaneControlsMode) => {
+    setControlsMode(mode);
+    setControlsOpen(true);
+  }, []);
 
   const isShell = agent?.kind === "shell";
   const hasChat =
@@ -101,12 +114,24 @@ export function MinimalPaneView({
     nav.side(panePath(nextPane.paneId, targetScope));
   }, [nextPane, scope, root.servers, root.sessions, nav]);
 
+  const connecting = root.bridge !== "connected" || root.error;
+  const actionsDisabled = readOnly || stale || Boolean(connecting) || !agent;
+
   const swipePreview = useSimpleSwipe(swipeAreaRef, {
     canPrev: true, // Leftmost pane always swipes right back to TSK!
     canNext: nextPane !== null,
     onPrev: goPrev,
     onNext: goNext,
+    onTwoFingerUp: actionsDisabled ? undefined : () => openControls("new"),
+    onTwoFingerDown: actionsDisabled ? undefined : () => openControls("close"),
   });
+
+  const handleClosed = useCallback(() => {
+    const dest = closeDestinationPath(prevPane, nextPane, scope, (p) =>
+      paneScope(scope ?? {}, p, root.servers, root.sessions),
+    );
+    nav.side(dest);
+  }, [prevPane, nextPane, scope, root.servers, root.sessions, nav]);
 
   const handleSend = useCallback(
     async (line: string): Promise<boolean> => {
@@ -127,8 +152,6 @@ export function MinimalPaneView({
     },
     [paneId, scope, revalidator],
   );
-
-  const connecting = root.bridge !== "connected" || root.error;
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -193,6 +216,8 @@ export function MinimalPaneView({
         prevSignal={prevPane ? minimalPaneSignal(prevPane) : "tsk"}
         nextLabel={nextPane ? minimalPaneLabel(nextPane) : null}
         nextSignal={nextPane ? minimalPaneSignal(nextPane) : "idle"}
+        upLabel={actionsDisabled ? null : "New pane"}
+        downLabel={actionsDisabled ? null : "Close pane"}
       />
 
       <MinimalDeckPips activePaneId={paneId} />
@@ -201,8 +226,31 @@ export function MinimalPaneView({
         targetKey={paneScopeKey(scope, paneId)}
         placeholder="Reply…"
         dictateLabel="Dictate"
-        disabled={readOnly || stale || connecting || !agent}
+        disabled={actionsDisabled}
+        leadingSlot={
+          <button
+            type="button"
+            onClick={() => openControls("menu")}
+            aria-label="Pane controls"
+            title="Pane controls"
+            data-slot="minimal-pane-controls-btn"
+            className="flex size-11 shrink-0 items-center justify-center rounded-sm border border-border bg-card text-muted-foreground transition-colors hover:text-foreground active:bg-accent"
+          >
+            <Ellipsis className="size-[18px]" />
+          </button>
+        }
         onSubmit={handleSend}
+      />
+
+      <MinimalPaneControlsSheet
+        open={controlsOpen}
+        initialMode={controlsMode}
+        onClose={() => setControlsOpen(false)}
+        paneId={paneId}
+        agent={agent}
+        scope={scope}
+        disabled={actionsDisabled}
+        onClosed={handleClosed}
       />
     </div>
   );

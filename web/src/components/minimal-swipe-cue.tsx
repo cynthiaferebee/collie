@@ -23,10 +23,12 @@ interface MinimalSwipeCueProps {
   readonly prevSignal?: MinimalPaneSignal | "tsk";
   readonly nextLabel: string | null;
   readonly nextSignal?: MinimalPaneSignal | "tsk";
+  readonly upLabel?: string | null;
+  readonly downLabel?: string | null;
 }
 
 /**
- * Floating edge pill shown ONLY during an active horizontal swipe gesture.
+ * Floating edge pill shown ONLY during an active swipe gesture.
  * Zero layout impact, pointer-events-none.
  */
 export function MinimalSwipeCue({
@@ -35,8 +37,34 @@ export function MinimalSwipeCue({
   prevSignal = "idle",
   nextLabel,
   nextSignal = "idle",
+  upLabel = null,
+  downLabel = null,
 }: MinimalSwipeCueProps) {
   if (!preview) return null;
+
+  if (preview.direction === "up" || preview.direction === "down") {
+    const isUp = preview.direction === "up";
+    const label = isUp ? upLabel : downLabel;
+    if (!label) return null;
+    return (
+      <div
+        aria-hidden
+        data-slot="minimal-swipe-cue"
+        className={cn(
+          "pointer-events-none fixed left-1/2 top-14 z-40 flex -translate-x-1/2 items-center gap-2 rounded-sm border bg-card/95 px-3 py-1.5 font-mono text-xs shadow-sm backdrop-blur-sm transition-colors",
+          preview.ready
+            ? isUp
+              ? "border-[#295473] text-foreground dark:border-[#5e7e96]"
+              : "border-[#c1121f] text-[#c1121f]"
+            : "border-border text-muted-foreground",
+        )}
+      >
+        <span>{isUp ? "↑" : "↓"}</span>
+        <span className="max-w-48 truncate">{label}</span>
+      </div>
+    );
+  }
+
   const label = preview.direction === "prev" ? prevLabel : nextLabel;
   const signal = preview.direction === "prev" ? prevSignal : nextSignal;
   if (!label) return null;
