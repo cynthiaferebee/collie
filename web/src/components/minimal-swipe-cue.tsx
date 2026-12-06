@@ -61,31 +61,3 @@ export function MinimalSwipeCue({
     </div>
   );
 }
-
-/**
- * Brief ephemeral arrival indicator shown for ~1.2s after swiping onto a pane,
- * keeping the resting viewport 100% free of extra labels.
- */
-export function MinimalArrivalPill({
-  label,
-  signal,
-  visible,
-}: {
-  readonly label: string;
-  readonly signal: MinimalPaneSignal;
-  readonly visible: boolean;
-}) {
-  if (!visible) return null;
-  return (
-    <div
-      aria-live="polite"
-      data-slot="minimal-arrival-pill"
-      className="pointer-events-none fixed top-14 left-1/2 z-30 -translate-x-1/2 animate-in fade-in duration-150"
-    >
-      <div className="flex items-center gap-2 rounded-sm border border-border bg-card/92 px-3 py-1 font-mono text-xs text-foreground shadow-sm backdrop-blur-sm">
-        <span className={cn("inline-block size-1.5 shrink-0 rounded-full", dotClass(signal))} />
-        <span className="max-w-56 truncate">{label}</span>
-      </div>
-    </div>
-  );
-}

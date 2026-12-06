@@ -2,6 +2,7 @@ import { Check, ChevronDown, ChevronRight } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { MinimalComposer } from "@/components/minimal-composer";
+import { MinimalDeckPips } from "@/components/minimal-deck-pips";
 import { useMinimalDeck } from "@/components/minimal-deck-provider";
 import { MinimalSwipeCue } from "@/components/minimal-swipe-cue";
 import { useNav } from "@/hooks/use-nav";
@@ -575,6 +576,8 @@ export function MinimalTskView() {
         nextLabel={firstPane ? minimalPaneLabel(firstPane) : null}
         nextSignal={firstPane ? minimalPaneSignal(firstPane) : "idle"}
       />
+
+      <MinimalDeckPips activePaneId={null} />
 
       <MinimalComposer
         targetKey={replyTarget !== null ? `tsk:${replyTarget}` : "tsk"}

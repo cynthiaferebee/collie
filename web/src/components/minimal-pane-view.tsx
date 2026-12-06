@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useRef } from "react";
 import { useRevalidator } from "react-router";
 
 import { AnsiOutput } from "@/components/ansi-output";
 import { MinimalComposer } from "@/components/minimal-composer";
+import { MinimalDeckPips } from "@/components/minimal-deck-pips";
 import { useMinimalDeck } from "@/components/minimal-deck-provider";
-import { MinimalArrivalPill, MinimalSwipeCue } from "@/components/minimal-swipe-cue";
+import { MinimalSwipeCue } from "@/components/minimal-swipe-cue";
 import { SessionStream } from "@/components/session-stream";
 import { ChatMessageList, type ChatMessageListHandle } from "@/components/ui/chat/chat-message-list";
 import { useChatWindow } from "@/hooks/use-chat-window";
@@ -80,14 +81,6 @@ export function MinimalPaneView({
     chatStatus.kind !== "unavailable" &&
     chatFeed.window.entries.length > 0;
 
-  // Brief ephemeral arrival pill when landing on a pane (~1.2s), keeping resting screen uncluttered.
-  const [arrivalVisible, setArrivalVisible] = useState(true);
-  useEffect(() => {
-    setArrivalVisible(true);
-    const t = setTimeout(() => setArrivalVisible(false), 1250);
-    return () => clearTimeout(t);
-  }, [paneId]);
-
   const currentIdx = indexOfPane(paneId);
   const prevPane = currentIdx > 0 ? deck[currentIdx - 1] ?? null : null;
   const nextPane = currentIdx >= 0 && currentIdx + 1 < deck.length ? deck[currentIdx + 1] ?? null : null;
@@ -135,8 +128,6 @@ export function MinimalPaneView({
     [paneId, scope, revalidator],
   );
 
-  const label = agent ? minimalPaneLabel(agent) : paneId;
-  const signal = agent ? minimalPaneSignal(agent) : "idle";
   const connecting = root.bridge !== "connected" || root.error;
 
   return (
@@ -194,7 +185,6 @@ export function MinimalPaneView({
           )}
         </div>
 
-        <MinimalArrivalPill label={label} signal={signal} visible={arrivalVisible} />
       </div>
 
       <MinimalSwipeCue
@@ -204,6 +194,8 @@ export function MinimalPaneView({
         nextLabel={nextPane ? minimalPaneLabel(nextPane) : null}
         nextSignal={nextPane ? minimalPaneSignal(nextPane) : "idle"}
       />
+
+      <MinimalDeckPips activePaneId={paneId} />
 
       <MinimalComposer
         targetKey={paneScopeKey(scope, paneId)}
