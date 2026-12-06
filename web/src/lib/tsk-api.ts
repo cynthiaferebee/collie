@@ -1,4 +1,5 @@
 import { mounted } from "./base-path";
+import { authHeader } from "./pairing";
 
 export type TskStatus = "open" | "ready" | "started" | "blocked" | "review" | "done";
 export type TskCheckState = "open" | "passed" | "failed";
@@ -65,6 +66,9 @@ interface TskApiEnvelope {
 async function tskFetch(path: string, init?: RequestInit): Promise<TskApiEnvelope> {
   const headers = new Headers(init?.headers);
   headers.set("X-Requested-With", "XMLHttpRequest");
+  for (const [key, value] of Object.entries(authHeader())) {
+    if (!headers.has(key)) headers.set(key, value);
+  }
   if (init?.body !== undefined && !headers.has("Content-Type")) {
     headers.set("Content-Type", "application/json");
   }

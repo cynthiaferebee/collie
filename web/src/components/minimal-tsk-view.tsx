@@ -10,6 +10,7 @@ import { useSimpleSwipe } from "@/hooks/use-simple-swipe";
 import { paneScope } from "@/lib/hosts";
 import { minimalPaneLabel, minimalPaneSignal } from "@/lib/minimal-deck";
 import { panePath } from "@/lib/nav";
+import { usePairing } from "@/lib/pairing";
 import { useRootData } from "@/lib/route-data";
 import { useScope } from "@/lib/session";
 import {
@@ -89,6 +90,7 @@ export function MinimalTskView() {
   const root = useRootData();
   const scope = useScope();
   const nav = useNav();
+  const { token: pairingToken } = usePairing();
   const { deck, setTskNeedsCount } = useMinimalDeck();
 
   const [tasks, setTasks] = useState<TskTask[]>([]);
@@ -134,7 +136,7 @@ export function MinimalTskView() {
       ac.abort();
       clearInterval(timer);
     };
-  }, [loadTasks]);
+  }, [loadTasks, pairingToken]);
 
   const loadDone = useCallback(async () => {
     try {
