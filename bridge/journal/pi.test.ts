@@ -2462,6 +2462,23 @@ describe("the pi probe — the context", () => {
     const probe = await probeOf([header(), answer("a1", { output: 5 })]);
     expect(probe?.contextTokens).toBeUndefined();
   });
+
+  test("falls back to totalTokens when input-side counts are zero", async () => {
+    const probe = await probeOf(
+      [header(), answer("a1", { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, totalTokens: 92_356 })],
+      store(1_000_000),
+    );
+    expect(probe?.contextTokens).toBe(92_356);
+    expect(probe?.contextWindow).toBe(1_000_000);
+  });
+
+  test("a failed turn with zero totalTokens is still passed over", async () => {
+    const failed = answer("a2", { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, totalTokens: 0 });
+    const prev = answer("a1", { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, totalTokens: 84_000 });
+    const probe = await probeOf([header(), prev, failed], store(1_000_000));
+    expect(probe?.contextTokens).toBe(84_000);
+    expect(probe?.contextWindow).toBe(1_000_000);
+  });
 });
 
 // The session cost (PaneUsage.cost): the sum of message.usage.cost.total over every assistant row,

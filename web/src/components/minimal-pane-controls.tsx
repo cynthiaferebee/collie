@@ -13,8 +13,10 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useRevalidator } from "react-router";
 
 import { useMinimalDeck } from "@/components/minimal-deck-provider";
+import { USAGE_HOT_AT } from "@/components/model-tag";
 import { BottomSheet } from "@/components/ui/sheet";
 import { useNav } from "@/hooks/use-nav";
+import { knownWindowName } from "@/lib/accounts";
 import {
   abortPane,
   clearPane,
@@ -29,7 +31,8 @@ import { setMinimalPaneViewMode, useMinimalPaneViewMode } from "@/lib/minimal-mo
 import { homePath, newPath, panePath } from "@/lib/nav";
 import { stampTopology } from "@/lib/poll-intent";
 import type { Scope } from "@/lib/scope";
-import type { AgentView } from "@/lib/types";
+import { formatTokens } from "@/lib/token-count";
+import type { AgentView, PaneUsage, UsageLimit } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { mintRequestId } from "@/lib/worktree-name";
 
@@ -53,8 +56,137 @@ interface LaunchChoice {
   readonly what: BranchableWhat;
 }
 
+const SCOPED_WEEK_PREFIX = "7d:";
+const LIMIT_LABEL_MAX = 12;
+
+function isReading(value: number | undefined): value is number {
+  return value !== undefined && Number.isFinite(value);
+}
+
+function wholePercent(used: number): number {
+  return Math.min(100, Math.max(0, Math.round(used)));
+}
+
+function formatLimitLabel(limit: UsageLimit): string {
+  if (limit.window === "5h") return "5h";
+  if (limit.window === "7d") return "7d";
+  if (limit.window.startsWith(SCOPED_WEEK_PREFIX)) {
+    const scopeName = limit.label ?? limit.window.slice(SCOPED_WEEK_PREFIX.length);
+    const trimmed =
+      scopeName.length > LIMIT_LABEL_MAX
+        ? `${scopeName.slice(0, LIMIT_LABEL_MAX - 1)}\u2026`
+        : scopeName;
+    return `7d ${trimmed}`;
+  }
+  const raw = limit.label ?? knownWindowName(limit.window) ?? limit.window;
+  return raw.length > LIMIT_LABEL_MAX ? `${raw.slice(0, LIMIT_LABEL_MAX - 1)}\u2026` : raw;
+}
+
+/**
+ * Read-only context and subscription-limit telemetry strip for the `⋯` sheet.
+ * Styled open and borderless (hairline divider only) so it reads as status rather than an action.
+ * Intentionally omits session cost.
+ */
+export function MinimalPaneUsageStrip({ usage }: { readonly usage: PaneUsage | undefined }) {
+  const contextPct = isReading(usage?.context) ? wholePercent(usage.context) : null;
+  const contextTokens =
+    usage?.contextTokens !== undefined ? formatTokens(usage.contextTokens) : null;
+  const limits = (usage?.limits ?? [])
+    .filter((limit) => isReading(limit.used) && limit.window !== "")
+    .map((limit) => {
+      const percent = wholePercent(limit.used);
+      return {
+        id: limit.window,
+        label: formatLimitLabel(limit),
+        percent,
+        hot: percent >= USAGE_HOT_AT,
+      };
+    });
+
+  if (contextPct === null && contextTokens === null && limits.length === 0) return null;
+
+  const contextHot = contextPct !== null && contextPct >= USAGE_HOT_AT;
+
+  return (
+    <div
+      data-slot="minimal-pane-usage"
+      className="mb-1.5 flex flex-col gap-1.5 px-0.5 pb-1"
+    >
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 font-mono">
+        {(contextPct !== null || contextTokens !== null) && (
+          <div data-slot="minimal-usage-context" className="flex items-baseline gap-1.5">
+            <span className="text-[11px] text-muted-foreground">Context</span>
+            {contextPct !== null ? (
+              <>
+                <span
+                  data-hot={contextHot || undefined}
+                  className={cn(
+                    "text-[13px] font-medium tabular-nums",
+                    contextHot ? "text-status-blocked" : "text-foreground",
+                  )}
+                >
+                  {contextPct}%
+                </span>
+                {contextTokens !== null && (
+                  <span className="text-[11px] tabular-nums text-muted-foreground">
+                    {contextTokens}
+                  </span>
+                )}
+              </>
+            ) : (
+              <span className="text-[13px] font-medium tabular-nums text-foreground">
+                {contextTokens}
+              </span>
+            )}
+          </div>
+        )}
+
+        {limits.length > 0 && (
+          <div
+            data-slot="minimal-usage-limits"
+            className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 text-[11px] tabular-nums"
+          >
+            {limits.map((limit) => (
+              <span
+                key={limit.id}
+                data-limit={limit.id}
+                data-hot={limit.hot || undefined}
+                className="inline-flex items-baseline gap-1"
+              >
+                <span className="text-muted-foreground">{limit.label}</span>
+                <span
+                  className={cn(limit.hot ? "font-medium text-status-blocked" : "text-foreground")}
+                >
+                  {limit.percent}%
+                </span>
+              </span>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {contextPct !== null && (
+        <div
+          aria-hidden="true"
+          data-slot="minimal-usage-bar"
+          className="h-[2px] w-full overflow-hidden rounded-full bg-border/80"
+        >
+          <div
+            className={cn(
+              "h-full rounded-full transition-[width] duration-200",
+              contextHot ? "bg-status-blocked" : "bg-[#295473] dark:bg-[#5e7e96]",
+            )}
+            style={{ width: `${contextPct}%` }}
+          />
+        </div>
+      )}
+    </div>
+  );
+}
+
 /**
  * Compact critical-commands sheet for a zoomed pane:
+ * - Read-only context and subscription-limit strip (for non-shell panes when reported)
  * - New pane in the current pane's workspace (installed agents + Shell + link to full /new)
  * - Stop (interrupt), Clear input, Rename, Chat/Terminal view toggle
  * - Close pane with two-tap confirm (pre-armed when opened via two-finger swipe down)
@@ -355,6 +487,10 @@ export function MinimalPaneControlsSheet({
 
         {view === "menu" && (
           <>
+            {!isShell && initialMode !== "close" && (
+              <MinimalPaneUsageStrip usage={agent?.usage} />
+            )}
+
             {initialMode === "close" && (
               <button
                 type="button"

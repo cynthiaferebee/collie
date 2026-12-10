@@ -2068,12 +2068,16 @@ export function piAgentDirOf(path: string): string | null {
   return null;
 }
 
-/** The sum of a usage row's input-side counts, or undefined when the row names none of them. */
+/**
+ * The sum of a usage row's input-side counts, falling back to `totalTokens` when a provider (such
+ * as pi's antigravity bridge) reports only the aggregate token total and leaves component counts 0.
+ */
 function piContextTokens(usage: JsonObject): number | undefined {
   const parts = [tokenCount(usage.input), tokenCount(usage.cacheRead), tokenCount(usage.cacheWrite)];
-  if (parts.every((n) => n === undefined)) return undefined;
   const sum = parts.reduce<number>((total, n) => total + Math.max(0, n ?? 0), 0);
-  return sum > 0 ? sum : undefined;
+  if (sum > 0) return sum;
+  const total = tokenCount(usage.totalTokens);
+  return total !== undefined && total > 0 ? total : undefined;
 }
 
 /**
